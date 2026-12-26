@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex,nofollow" />
-  <title>EBiDAN 合同ライブ セトリ管理（完全版）</title>
+  <title>EBiDAN 合同ライブ セトリ管理</title>
   <style>
     :root {
       --bg: #f6f8fc;
@@ -34,14 +34,16 @@
       border-bottom: 1px solid var(--border);
       padding: 10px 16px;
     }
+    .header-top, .legend, .sticky-day-bar {
+      max-width: 1440px;
+      margin: 0 auto;
+    }
     .header-top {
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
       align-items: center;
       justify-content: space-between;
-      max-width: 1440px;
-      margin: 0 auto;
     }
     h1 { font-size: 16px; margin: 0; }
     .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -66,19 +68,27 @@
     .btn { border-radius: 8px; }
     .year-btn:hover, .btn:hover { border-color: var(--accent); color: var(--accent); }
     .legend {
-      max-width: 1440px;
-      margin: 8px auto 0;
+      margin-top: 8px;
       font-size: 12px;
       color: var(--muted);
       display: flex;
       gap: 14px;
       flex-wrap: wrap;
     }
+    .diff-sample {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      background: var(--diff-bg);
+      border: 1px solid var(--diff-border);
+      border-radius: 3px;
+      vertical-align: -2px;
+      margin-right: 4px;
+    }
     .sticky-day-bar {
-      max-width: 1440px;
-      margin: 8px auto 0;
+      margin-top: 8px;
       display: flex;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
       align-items: center;
       overflow-x: auto;
@@ -95,7 +105,7 @@
       font-size: 12px;
       white-space: nowrap;
     }
-    .sticky-year-label { font-weight: 700; color: var(--text); margin-right: 2px; }
+    .sticky-year-label { font-weight: 700; margin-right: 2px; }
     .day-jump-link {
       color: var(--accent);
       text-decoration: none;
@@ -103,24 +113,9 @@
       border-radius: 999px;
     }
     .day-jump-link:hover { background: var(--accent-soft); }
-    .diff-sample {
-      display: inline-block;
-      width: 12px;
-      height: 12px;
-      background: var(--diff-bg);
-      border: 1px solid var(--diff-border);
-      border-radius: 3px;
-      vertical-align: -2px;
-      margin-right: 4px;
-    }
     main { max-width: 1440px; margin: 0 auto; padding: 20px 16px 64px; }
-    .year-section { margin-bottom: 40px; scroll-margin-top: 130px; }
+    .year-section { margin-bottom: 40px; scroll-margin-top: 132px; }
     .year-head {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      justify-content: space-between;
       border-bottom: 2px solid var(--border);
       padding-bottom: 6px;
       margin-bottom: 12px;
@@ -139,7 +134,7 @@
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px;
-      scroll-margin-top: 130px;
+      scroll-margin-top: 132px;
     }
     .day-header {
       font-weight: 700;
@@ -173,11 +168,7 @@
       cursor: pointer;
     }
     .song-btn:hover { border-color: var(--accent); }
-    .song-btn.is-mc {
-      background: var(--mc-bg);
-      border-style: dashed;
-      color: var(--muted);
-    }
+    .song-btn.is-mc { background: var(--mc-bg); border-style: dashed; color: var(--muted); }
     .song-btn.is-diff { background: var(--diff-bg); border-left-color: var(--diff-border); }
     .song-btn.dimmed { opacity: 0.22; }
     .song-btn.matched { border-color: var(--accent); background: var(--accent-soft); opacity: 1; }
@@ -217,7 +208,7 @@
       <div class="controls">
         <input id="searchInput" type="search" placeholder="メンバー・原曲・ユニット・曲名で検索..." />
         <button id="reloadBtn" class="btn" type="button">再読み込み</button>
-        <nav id="yearNav" class="year-nav" aria-label="年別ジャンプ"></nav>
+        <nav id="yearNav" aria-label="年別ジャンプ"></nav>
       </div>
     </div>
     <div class="legend">
@@ -247,467 +238,12 @@
   </dialog>
 
   <script>
-    // Googleスプレッドシートの「ウェブに公開（CSV）」URL
     const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vS0mw82cvIMM_kuprNabF2piyire_VbxhewQhzmYHHyXmJawelvr65I1nXXHtB8x4nr8Yt2KtWW8kL-/pub?gid=0&single=true&output=csv";
 
-    // グループ名 -> 検索用メンバー辞書（モーダルはシート記載のグループ名/メンバー名をそのまま表示）
     const GROUP_MEMBERS = {
-      "超特急": [
-        "カイ", "リョウガ", "タクヤ", "ユーキ", "タカシ",
-        "シューヤ", "マサヒロ", "アロハ", "ハル"
-      ],
-      "M!LK": [
-        "佐野勇斗", "塩﨑太智", "曽野舜太", "山中柔太朗", "吉田仁人"
-      ],
-      "SUPER★DRAGON": [
-        "志村玲於", "古川毅", "ジャン海渡", "飯島颯", "伊藤壮吾",
-        "田中洸希", "池田彪馬", "松村和哉", "柴崎楽"
-      ],
-      "Sakurashimeji": [
-        "田中雅功", "髙田彪我"
-      ],
-      "ONE N' ONLY": [
-        "TETTA", "REI", "EIKU", "HAYATO", "KENSHIN", "NAOYA"
-      ],
-      "原因は自分にある。": [
-        "大倉空人", "小泉光咲", "桜木雅哉", "長野凌大", "武藤潤",
-        "杢代和人", "吉澤要人"
-      ],
-      "BUDDiiS": [
-        "FUMINORI", "KEVIN", "MORRIE", "SEIYA", "YUMA",
-        "SHOW", "TAKUYA", "HARUKI", "FUMIYA", "SHOOT"
-      ],
-      "ICEx": [
-        "志賀李玖", "中村旺太郎", "阿久根温世", "千田波空斗",
-        "筒井俊旭", "山本龍人", "竹野世晢", "八神遼介"
-      ],
-      "Lienel": [
-        "芳賀柊斗", "近藤駿太", "高岡ミロ", "森田璃空", "武田創世", "高桑真之"
-      ],
-      "PrizmaX": [
-        "森崎ウィン", "黒川ティム", "清水大樹", "福本有希", "島田翼", "小川史記"
-      ],
-      "EBiDAN NEXT": [
-        "EBiDAN NEXT"
-      ],
-      "BATTLE BOYS": [
-        "BATTLE BOYS"
-      ],
-      "EBiDAN 39&KiDS": [
-        "EBiDAN 39&KiDS"
-      ]
-    };
-
-    // 年別・グループ別の検索除外リスト（活動休止者など）
-    const YEAR_GROUP_EXCLUDES = {
-      2026: {
-        "BUDDiiS": ["MORRIE"],
-        "超特急": ["リョウガ"]
-      }
-    };
-
-    // デビュー順ソート用リスト（必要に応じて先頭〜末尾の順番を調整可能）
-    const DEBUT_ORDER = [
-      "EBiDAN",
-      "PrizmaX",
-      "超特急", "カイ", "リョウガ", "タクヤ", "ユーキ", "タカシ", "シューヤ", "マサヒロ", "アロハ", "ハル",
-      "M!LK", "佐野勇斗", "塩﨑太智", "曽野舜太", "山中柔太朗", "吉田仁人",
-      "SUPER★DRAGON", "志村玲於", "古川毅", "ジャン海渡", "飯島颯", "伊藤壮吾", "田中洸希", "池田彪馬", "松村和哉", "柴崎楽",
-      "Sakurashimeji", "田中雅功", "髙田彪我",
-      "ONE N' ONLY", "TETTA", "REI", "EIKU", "HAYATO", "KENSHIN", "NAOYA",
-      "原因は自分にある。", "大倉空人", "小泉光咲", "桜木雅哉", "長野凌大", "武藤潤", "杢代和人", "吉澤要人",
-      "BUDDiiS", "FUMINORI", "KEVIN", "MORRIE", "SEIYA", "YUMA", "SHOW", "TAKUYA", "HARUKI", "FUMIYA", "SHOOT",
-      "ICEx", "志賀李玖", "中村旺太郎", "阿久根温世", "千田波空斗", "筒井俊旭", "山本龍人", "竹野世晢", "八神遼介",
-      "Lienel", "芳賀柊斗", "近藤駿太", "高岡ミロ", "森田璃空", "武田創世", "高桑真之",
-      "EBiDAN NEXT", "BATTLE BOYS", "EBiDAN 39&KiDS"
-    ];
-
-    const FALLBACK_DATA = [
-      {
-        year: 2026,
-        days: [
-          {
-            day: "Day1",
-            songs: [
-              { no: 1, type: "song", title: "恋のDingDong", act: "EBiDAN", original: "EBiDAN", members: [{ performer: "EBiDAN", originalMember: "" }], youtube: "", note: "" }
-            ]
-          }
-        ]
-      }
-    ];
-
-    let SETLIST_DATA = FALLBACK_DATA;
-
-    const app = document.getElementById("app");
-    const yearNav = document.getElementById("yearNav");
-    const stickyDayBar = document.getElementById("stickyDayBar");
-    const searchInput = document.getElementById("searchInput");
-    const statusText = document.getElementById("statusText");
-    const matchCount = document.getElementById("matchCount");
-    const modal = document.getElementById("songModal");
-
-    function normalizeKey(str) {
-      return (str || "").trim().toLowerCase().replace(/\s+/g, "");
-    }
-
-    const GROUP_LOOKUP = new Map();
-    for (const [groupName, members] of Object.entries(GROUP_MEMBERS)) {
-      GROUP_LOOKUP.set(normalizeKey(groupName), members);
-    }
-
-    const DEBUT_RANK = new Map();
-    DEBUT_ORDER.forEach((name, index) => {
-      DEBUT_RANK.set(normalizeKey(name), index);
-    });
-
-    function compareByDebutOrder(aName, bName) {
-      const rankA = DEBUT_RANK.has(normalizeKey(aName)) ? DEBUT_RANK.get(normalizeKey(aName)) : Number.MAX_SAFE_INTEGER;
-      const rankB = DEBUT_RANK.has(normalizeKey(bName)) ? DEBUT_RANK.get(normalizeKey(bName)) : Number.MAX_SAFE_INTEGER;
-      if (rankA !== rankB) return rankA - rankB;
-      return aName.localeCompare(bName, "ja");
-    }
-
-    function expandSearchWords({ year, act, original, members }) {
-      const explicitNames = (members || [])
-        .flatMap(m => [m.performer, m.originalMember])
-        .filter(Boolean);
-
-      const rawWords = [...explicitNames, act, original].filter(Boolean);
-      const yearExcludes = YEAR_GROUP_EXCLUDES[year] || {};
-
-      const excludedSet = new Set();
-      for (const list of Object.values(yearExcludes)) {
-        for (const person of list) excludedSet.add(normalizeKey(person));
-      }
-
-      const expanded = new Set();
-      const addWord = w => {
-        if (w) expanded.add(w);
-      };
-
-      for (const w of rawWords) {
-        addWord(w);
-        const norm = normalizeKey(w);
-
-        if (norm === "ebidan") {
-          for (const [groupName, groupMembers] of Object.entries(GROUP_MEMBERS)) {
-            if (normalizeKey(groupName) === "ebidan") continue;
-            addWord(groupName);
-            const groupExcludes = new Set((yearExcludes[groupName] || []).map(normalizeKey));
-            for (const member of groupMembers) {
-              if (!groupExcludes.has(normalizeKey(member))) {
-                addWord(member);
-              }
-            }
-          }
-        } else {
-          const groupMembers = GROUP_LOOKUP.get(norm);
-          if (groupMembers) {
-            const matchedExKey = Object.keys(yearExcludes).find(k => normalizeKey(k) === norm);
-            const groupExcludes = new Set((yearExcludes[matchedExKey] || []).map(normalizeKey));
-            for (const member of groupMembers) {
-              if (!groupExcludes.has(normalizeKey(member))) {
-                addWord(member);
-              }
-            }
-          }
-        }
-      }
-
-      for (const explicit of explicitNames) {
-        addWord(explicit);
-      }
-
-      const result = [];
-      for (const word of expanded) {
-        const isExplicit = explicitNames.some(e => normalizeKey(e) === normalizeKey(word));
-        if (!isExplicit && excludedSet.has(normalizeKey(word))) continue;
-        result.push(word);
-      }
-
-      return result;
-    }
-
-    function parseCSV(text) {
-      const rows = [];
-      let row = [], cell = "", inQuotes = false;
-      for (let i = 0; i < text.length; i++) {
-        const ch = text[i], next = text[i + 1];
-        if (ch === '"') {
-          if (inQuotes && next === '"') { cell += '"'; i++; } else { inQuotes = !inQuotes; }
-        } else if (ch === "," && !inQuotes) {
-          row.push(cell); cell = "";
-        } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
-          if (ch === "\r" && next === "\n") i++;
-          row.push(cell);
-          if (row.some(c => c.trim() !== "")) rows.push(row);
-          row = []; cell = "";
-        } else {
-          cell += ch;
-        }
-      }
-      if (cell.length || row.length) {
-        row.push(cell);
-        if (row.some(c => c.trim() !== "")) rows.push(row);
-      }
-      return rows;
-    }
-
-    function parseMembers(raw) {
-      return (raw || "")
-        .split(/[|、,]/)
-        .map(s => s.trim())
-        .filter(Boolean)
-        .map(item => {
-          const parts = item.split(/\s*(?:[:：]|->|→)\s*/);
-          return {
-            performer: parts[0] || "",
-            originalMember: parts[1] || ""
-          };
-        });
-    }
-
-    function csvToSetlistData(csvText) {
-      const rows = parseCSV(csvText.replace(/^\uFEFF/, ""));
-      if (rows.length < 2) return [];
-      const headers = rows[0].map(h => h.trim().toLowerCase());
-      const idx = name => headers.indexOf(name);
-      const memberColIdx = idx("members") >= 0 ? idx("members") : idx("member");
-      const yearMap = new Map();
-
-      for (let r = 1; r < rows.length; r++) {
-        const cols = rows[r];
-        const year = Number((cols[idx("year")] || "").trim());
-        const day = (cols[idx("day")] || "").trim();
-        const title = (cols[idx("title")] || "").trim();
-        if (!year || !day || !title) continue;
-
-        const rawType = (idx("type") >= 0 ? cols[idx("type")] : "song").trim().toLowerCase();
-        const type = rawType === "mc" || rawType === "vcr" ? rawType : "song";
-        const act = (idx("act") >= 0 ? cols[idx("act")] : "").trim();
-        const original = (idx("original") >= 0 ? cols[idx("original")] : "").trim();
-        const members = parseMembers(memberColIdx >= 0 ? cols[memberColIdx] : "");
-        const youtube = (idx("youtube") >= 0 ? cols[idx("youtube")] : "").trim();
-        const note = (idx("note") >= 0 ? cols[idx("note")] : "").trim();
-
-        if (!yearMap.has(year)) yearMap.set(year, new Map());
-        const dayMap = yearMap.get(year);
-        if (!dayMap.has(day)) dayMap.set(day, []);
-        dayMap.get(day).push({ no: null, type, title, act, original, members, youtube, note });
-      }
-
-      return Array.from(yearMap.entries())
-        .sort((a, b) => a[0] - b[0])
-        .map(([year, dayMap]) => ({
-          year,
-          days: Array.from(dayMap.entries()).map(([day, songs]) => {
-            let songCount = 0;
-            const numbered = songs.map(s => {
-              if (s.type === "song") {
-                songCount += 1;
-                return { ...s, no: songCount };
-              }
-              return { ...s, no: null };
-            });
-            return { day, songs: numbered };
-          })
-        }));
-    }
-
-    function getDiffSetForYear(yearObj) {
-      const titleToDays = new Map();
-      for (const d of yearObj.days) {
-        for (const s of d.songs) {
-          if (s.type !== "song") continue;
-          if (!titleToDays.has(s.title)) titleToDays.set(s.title, new Set());
-          titleToDays.get(s.title).add(d.day);
-        }
-      }
-      const diffTitles = new Set();
-      for (const [title, daysSet] of titleToDays.entries()) {
-        if (yearObj.days.length > 1 && daysSet.size === 1) diffTitles.add(title);
-      }
-      return diffTitles;
-    }
-
-    function slugifyDayId(year, day) {
-      return `day-${year}-${encodeURIComponent(day)}`;
-    }
-
-    function render() {
-      const q = searchInput.value.trim().toLowerCase();
-
-      yearNav.innerHTML = "";
-      stickyDayBar.innerHTML = "";
-      app.innerHTML = "";
-      let totalMatched = 0;
-
-      for (const yearObj of SETLIST_DATA) {
-        const navLink = document.createElement("a");
-        navLink.href = `#year-${yearObj.year}`;
-        navLink.className = "year-btn";
-        navLink.textContent = `${yearObj.year}年`;
-        yearNav.appendChild(navLink);
-
-        const groupWrap = document.createElement("div");
-        groupWrap.className = "sticky-year-group";
-        const yLabel = document.createElement("span");
-        yLabel.className = "sticky-year-label";
-        yLabel.textContent = `${yearObj.year}年:`;
-        groupWrap.appendChild(yLabel);
-
-        const diffTitles = getDiffSetForYear(yearObj);
-        const section = document.createElement("section");
-        section.id = `year-${yearObj.year}`;
-        section.className = "year-section";
-
-        const head = document.createElement("div");
-        head.className = "year-head";
-        const h2 = document.createElement("h2");
-        h2.className = "year-title";
-        h2.textContent = `${yearObj.year}年`;
-        head.appendChild(h2);
-        section.appendChild(head);
-
-        const grid = document.createElement("div");
-        grid.className = "days-grid";
-
-        for (const dayObj of yearObj.days) {
-          const dayId = slugifyDayId(yearObj.year, dayObj.day);
-          const dayLink = document.createElement("a");
-          dayLink.href = `#${dayId}`;
-          dayLink.className = "day-jump-link";
-          dayLink.textContent = dayObj.day;
-          groupWrap.appendChild(dayLink);
-
-          const col = document.createElement("div");
-          col.id = dayId;
-          col.className = "day-col";
-
-          const songTotal = dayObj.songs.filter(s => s.type === "song").length;
-          const header = document.createElement("div");
-          header.className = "day-header";
-          header.innerHTML = `<span>${dayObj.day}</span><span>${songTotal}曲</span>`;
-          col.appendChild(header);
-
-          let encoreShown = false;
-          for (const song of dayObj.songs) {
-            const isEnc = /enc/i.test(song.note || "");
-            if (isEnc && !encoreShown) {
-              const div = document.createElement("div");
-              div.className = "enc-divider";
-              div.textContent = "ENCORE";
-              col.appendChild(div);
-              encoreShown = true;
-            }
-
-            const expandedWords = expandSearchWords({
-              year: yearObj.year,
-              act: song.act,
-              original: song.original,
-              members: song.members
-            });
-            const haystack = [song.title, song.act, song.original, song.note, ...expandedWords].join(" ").toLowerCase();
-            const isMatch = q ? haystack.includes(q) : false;
-            if (isMatch) totalMatched++;
-
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "song-btn";
-            if (song.type !== "song") btn.classList.add("is-mc");
-            if (song.type === "song" && diffTitles.has(song.title)) btn.classList.add("is-diff");
-            if (q) btn.classList.add(isMatch ? "matched" : "dimmed");
-
-            const noLabel = song.no ? `#${song.no}` : "";
-            btn.innerHTML = `
-              <div class="song-top"><span class="song-no">${noLabel}</span><span>${song.title}</span></div>
-              <div class="song-meta">
-                <span>${song.original || song.act || ""}</span>
-                ${song.youtube ? '<span class="yt-badge">YT</span>' : ""}
-              </div>
-            `;
-            btn.addEventListener("click", () => openModal(yearObj.year, dayObj.day, song));
-            col.appendChild(btn);
-          }
-          grid.appendChild(col);
-        }
-
-        stickyDayBar.appendChild(groupWrap);
-        section.appendChild(grid);
-        app.appendChild(section);
-      }
-
-      matchCount.textContent = q ? `検索ヒット: ${totalMatched}件` : "曲をクリックで詳細表示";
-    }
-
-    function openModal(year, day, song) {
-      document.getElementById("modalTitle").textContent = song.title;
-      document.getElementById("modalSub").textContent = `${year}年 ${day}${song.no ? ` / #${song.no}` : ""}`;
-      document.getElementById("modalAct").textContent = song.act || "-";
-      document.getElementById("modalOriginal").textContent = song.original || "-";
-      document.getElementById("modalNote").textContent = song.note || "-";
-
-      const membersEl = document.getElementById("modalMembers");
-      membersEl.innerHTML = "";
-      if (song.members && song.members.length) {
-        const sortedNames = song.members
-          .map(m => m.performer)
-          .filter(Boolean)
-          .sort(compareByDebutOrder);
-        for (const name of sortedNames) {
-          const chip = document.createElement("span");
-          chip.className = "chip";
-          chip.textContent = name;
-          membersEl.appendChild(chip);
-        }
-      } else if (song.act) {
-        const chip = document.createElement("span");
-        chip.className = "chip";
-        chip.textContent = song.act;
-        membersEl.appendChild(chip);
-      } else {
-        membersEl.textContent = "未登録";
-      }
-
-      const ytEl = document.getElementById("modalYt");
-      if (song.youtube) {
-        ytEl.href = song.youtube;
-        ytEl.hidden = false;
-      } else {
-        ytEl.hidden = true;
-      }
-      modal.showModal();
-    }
-
-    async function loadSheetData() {
-      if (!SHEET_CSV_URL) {
-        SETLIST_DATA = FALLBACK_DATA;
-        statusText.textContent = "データソース: サンプル（SHEET_CSV_URL未設定）";
-        render();
-        return;
-      }
-      statusText.textContent = "スプレッドシートから取得中...";
-      try {
-        const sep = SHEET_CSV_URL.includes("?") ? "&" : "?";
-        const res = await fetch(`${SHEET_CSV_URL}${sep}_t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const csv = await res.text();
-        SETLIST_DATA = csvToSetlistData(csv);
-        const now = new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
-        statusText.textContent = `データソース: スプレッドシート（${now} 更新）`;
-      } catch (e) {
-        SETLIST_DATA = FALLBACK_DATA;
-        statusText.textContent = `取得失敗（サンプル表示中）: ${e.message}`;
-      }
-      render();
-    }
-
-    document.getElementById("closeModal").addEventListener("click", () => modal.close());
-    modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
-    searchInput.addEventListener("input", render);
-    document.getElementById("reloadBtn").addEventListener("click", loadSheetData);
-
-    loadSheetData();
-  </script>
-</body>
-</html>
+      "超特急": ["カイ", "リョウガ", "タクヤ", "ユーキ", "タカシ", "シューヤ", "マサヒロ", "アロハ", "ハル"],
+      "M!LK": ["佐野勇斗", "塩﨑太智", "曽野舜太", "山中柔太朗", "吉田仁人"],
+      "SUPER★DRAGON": ["志村玲於", "古川毅", "ジャン海渡", "飯島颯", "伊藤壮吾", "田中洸希", "池田彪馬", "松村和哉", "柴崎楽"],
+      "Sakurashimeji": ["田中雅功", "髙田彪我"],
+      "ONE N' ONLY": ["TETTA", "REI", "EIKU", "HAYATO", "KENSHIN", "NAOYA"],
+      "原因は自分にある。": ["大倉空人", "小泉光咲",
