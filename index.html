@@ -234,8 +234,65 @@
   </dialog>
 
   <script>
-    // ここにGoogleスプレッドシートの「ウェブに公開（CSV）」URLを入れる
+    // Googleスプレッドシートの「ウェブに公開（CSV）」URL
     const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vS0mw82cvIMM_kuprNabF2piyire_VbxhewQhzmYHHyXmJawelvr65I1nXXHtB8x4nr8Yt2KtWW8kL-/pub?gid=0&single=true&output=csv";
+
+    // グループ名 -> 検索用メンバー辞書（モーダルはシート記載のグループ名/メンバー名をそのまま表示）
+    const GROUP_MEMBERS = {
+      "超特急": [
+        "カイ", "リョウガ", "タクヤ", "ユーキ", "タカシ",
+        "シューヤ", "マサヒロ", "アロハ", "ハル"
+      ],
+      "M!LK": [
+        "佐野勇斗", "塩﨑太智", "曽野舜太", "山中柔太朗", "吉田仁人"
+      ],
+      "SUPER★DRAGON": [
+        "志村玲於", "古川毅", "ジャン海渡", "飯島颯", "伊藤壮吾",
+        "田中洸希", "池田彪馬", "松村和哉", "柴崎楽"
+      ],
+      "Sakurashimeji": [
+        "田中雅功", "髙田彪我"
+      ],
+      "ONE N' ONLY": [
+        "TETTA", "REI", "EIKU", "HAYATO", "KENSHIN", "NAOYA"
+      ],
+      "原因は自分にある。": [
+        "大倉空人", "小泉光咲", "桜木雅哉", "長野凌大", "武藤潤",
+        "杢代和人", "吉澤要人"
+      ],
+      "BUDDiiS": [
+        "FUMINORI", "KEVIN", "MORRIE", "SEIYA", "YUMA",
+        "SHOW", "TAKUYA", "HARUKI", "FUMIYA", "SHOOT"
+      ],
+      "ICEx": [
+        "志賀李玖", "中村旺太郎", "阿久根温世", "千田波空斗",
+        "筒井俊旭", "山本龍人", "竹野世晢", "八神遼介"
+      ],
+      "Lienel": [
+        "芳賀柊斗", "近藤駿太", "高岡ミロ", "森田璃空", "武田創世", "高桑真之"
+      ],
+      "PrizmaX": [
+        "森崎ウィン", "黒川ティム", "清水大樹", "福本有希", "島田翼", "小川史記"
+      ],
+      "EBiDAN NEXT": [
+        "EBiDAN NEXT"
+      ],
+      "BATTLE BOYS": [
+        "BATTLE BOYS"
+      ],
+      "EBiDAN 39&KiDS": [
+        "EBiDAN 39&KiDS"
+      ]
+    };
+
+    // 年別・グループ別の検索除外リスト（活動休止者など）
+    const YEAR_GROUP_EXCLUDES = {
+      2026: {
+        "BUDDiiS": ["MORRIE"],
+        "超特急": ["リョウガ"]
+      }
+      // 例: 2025: { "ICEx": ["〇〇"] }
+    };
 
     const FALLBACK_DATA = [
       {
@@ -244,16 +301,7 @@
           {
             day: "Day1",
             songs: [
-              { no: 1, type: "song", title: "恋のDingDong", act: "SUPER★DRAGON", original: "SUPER★DRAGON", members: [], youtube: "", note: "一学期" },
-              { no: null, type: "mc", title: "少しトーク", act: "MC", original: "", members: [], youtube: "", note: "一学期" },
-              { no: 2, type: "song", title: "GAKUEN'ONLY／BOOM BASH", act: "GAKUEN'ONLY", original: "ONE N' ONLY", members: [{ performer: "REI", originalMember: "高桑真之" }, { performer: "TETTA", originalMember: "千田波空斗" }], youtube: "", note: "一学期" },
-              { no: 3, type: "song", title: "アンコール曲サンプル", act: "ALL", original: "EBiDAN", members: [], youtube: "", note: "ENC" }
-            ]
-          },
-          {
-            day: "Day2",
-            songs: [
-              { no: 1, type: "song", title: "恋のDingDong", act: "SUPER★DRAGON", original: "SUPER★DRAGON", members: [], youtube: "", note: "一学期" }
+              { no: 1, type: "song", title: "恋のDingDong", act: "EBiDAN", original: "EBiDAN", members: [{ performer: "EBiDAN", originalMember: "" }], youtube: "", note: "" }
             ]
           }
         ]
@@ -271,6 +319,77 @@
     const matchCount = document.getElementById("matchCount");
     const viewModeBtn = document.getElementById("viewModeBtn");
     const modal = document.getElementById("songModal");
+
+    function normalizeKey(str) {
+      return (str || "").trim().toLowerCase().replace(/\s+/g, "");
+    }
+
+    const GROUP_LOOKUP = new Map();
+    for (const [groupName, members] of Object.entries(GROUP_MEMBERS)) {
+      GROUP_LOOKUP.set(normalizeKey(groupName), members);
+    }
+
+    function expandSearchWords({ year, act, original, members }) {
+      const explicitNames = (members || [])
+        .flatMap(m => [m.performer, m.originalMember])
+        .filter(Boolean);
+
+      const rawWords = [...explicitNames, act, original].filter(Boolean);
+      const yearExcludes = YEAR_GROUP_EXCLUDES[year] || {};
+
+      const excludedSet = new Set();
+      for (const list of Object.values(yearExcludes)) {
+        for (const person of list) excludedSet.add(normalizeKey(person));
+      }
+
+      const expanded = new Set();
+      const addWord = w => {
+        if (w) expanded.add(w);
+      };
+
+      for (const w of rawWords) {
+        addWord(w);
+        const norm = normalizeKey(w);
+
+        if (norm === "ebidan") {
+          for (const [groupName, groupMembers] of Object.entries(GROUP_MEMBERS)) {
+            if (normalizeKey(groupName) === "ebidan") continue;
+            addWord(groupName);
+            const groupExcludes = new Set((yearExcludes[groupName] || []).map(normalizeKey));
+            for (const member of groupMembers) {
+              if (!groupExcludes.has(normalizeKey(member))) {
+                addWord(member);
+              }
+            }
+          }
+        } else {
+          const groupMembers = GROUP_LOOKUP.get(norm);
+          if (groupMembers) {
+            const matchedExKey = Object.keys(yearExcludes).find(k => normalizeKey(k) === norm);
+            const groupExcludes = new Set((yearExcludes[matchedExKey] || []).map(normalizeKey));
+            for (const member of groupMembers) {
+              if (!groupExcludes.has(normalizeKey(member))) {
+                addWord(member);
+              }
+            }
+          }
+        }
+      }
+
+      // スプレッドシートに個別で直接書かれたメンバーは、休止中でも検索から落とさない
+      for (const explicit of explicitNames) {
+        addWord(explicit);
+      }
+
+      const result = [];
+      for (const word of expanded) {
+        const isExplicit = explicitNames.some(e => normalizeKey(e) === normalizeKey(word));
+        if (!isExplicit && excludedSet.has(normalizeKey(word))) continue;
+        result.push(word);
+      }
+
+      return result;
+    }
 
     function parseCSV(text) {
       const rows = [];
@@ -316,6 +435,7 @@
       if (rows.length < 2) return [];
       const headers = rows[0].map(h => h.trim().toLowerCase());
       const idx = name => headers.indexOf(name);
+      const memberColIdx = idx("members") >= 0 ? idx("members") : idx("member");
       const yearMap = new Map();
 
       for (let r = 1; r < rows.length; r++) {
@@ -329,7 +449,7 @@
         const type = rawType === "mc" || rawType === "vcr" ? rawType : "song";
         const act = (idx("act") >= 0 ? cols[idx("act")] : "").trim();
         const original = (idx("original") >= 0 ? cols[idx("original")] : "").trim();
-        const members = parseMembers(idx("members") >= 0 ? cols[idx("members")] : "");
+        const members = parseMembers(memberColIdx >= 0 ? cols[memberColIdx] : "");
         const youtube = (idx("youtube") >= 0 ? cols[idx("youtube")] : "").trim();
         const note = (idx("note") >= 0 ? cols[idx("note")] : "").trim();
 
@@ -448,8 +568,13 @@
               encoreShown = true;
             }
 
-            const memberWords = (song.members || []).flatMap(m => [m.performer, m.originalMember]);
-            const haystack = [song.title, song.act, song.original, song.note, ...memberWords].join(" ").toLowerCase();
+            const expandedWords = expandSearchWords({
+              year: yearObj.year,
+              act: song.act,
+              original: song.original,
+              members: song.members
+            });
+            const haystack = [song.title, song.act, song.original, song.note, ...expandedWords].join(" ").toLowerCase();
             const isMatch = q ? haystack.includes(q) : false;
             if (isMatch) totalMatched++;
 
@@ -496,6 +621,11 @@
           chip.textContent = m.originalMember ? `${m.performer} ← 原曲:${m.originalMember}` : m.performer;
           membersEl.appendChild(chip);
         }
+      } else if (song.act) {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = song.act;
+        membersEl.appendChild(chip);
       } else {
         membersEl.textContent = "未登録";
       }
