@@ -113,6 +113,7 @@
       "BUDDiiS", "FUMINORI", "KEVIN", "MORRIE", "SEIYA", "YUMA", "SHOW", "TAKUYA", "HARUKI", "FUMIYA", "SHOOT",
       "ICEx", "志賀李玖", "中村旺太郎", "阿久根温世", "千田波空斗", "筒井俊旭", "山本龍人", "竹野世晢", "八神遼介",
       "Lienel", "芳賀柊斗", "近藤駿太", "高岡ミロ", "森田璃空", "武田創世", "高桑真之",
+      "生徒", "先生",
       "EBiDAN NEXT", "BATTLE BOYS", "EBiDAN 39&KiDS"
     ];
     let SETLIST_DATA = FALLBACK_DATA;
@@ -171,7 +172,6 @@
       }));
     }
     function expandSearchWords(year, song) {
-      // 披露したメンバー（performer）のみ検索対象にし、矢印の後ろの原曲メンバーは除外
       const explicit = (song.members || []).map(m => m.performer).filter(Boolean);
       const explicitNorm = new Set(explicit.map(norm));
       const yearEx = YEAR_GROUP_EXCLUDES[year] || {};
