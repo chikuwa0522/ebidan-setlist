@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>EBiDAN 合同ライブ セトリ管理（完全版）</title>
+  <style>
+    :root {
+      --bg: #f6f8fc;
+      --card: #ffffff;
+      --text: #18202c;
+      --muted: #5c687a;
+      --border: #dfe5ef;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --diff-bg: #fffbeb;
+      --diff-border: #f59e0b;
+      --mc-bg: #f8fafc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+    h1 { font-size: 16px; margin: 0; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input[type="search"] {
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      min-width: 230px;
+      background: #fff;
+    }
+    .btn, .year-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn { border-radius: 8px; }
+    .btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .year-btn:hover, .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .legend {
+      max-width: 1440px;
+      margin: 8px auto 0;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .diff-sample {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      background: var(--diff-bg);
+      border: 1px solid var(--diff-border);
+      border-radius: 3px;
+      vertical-align: -2px;
+      margin-right: 4px;
+    }
+    main { max-width: 1440px; margin: 0 auto; padding: 20px 16px 64px; }
+    .year-section { margin-bottom: 40px; scroll-margin-top: 100px; }
+    .year-head {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+    }
+    .year-title { font-size: 22px; margin: 0; }
+    .day-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .day-tab {
+      padding: 5px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .day-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+    .days-grid {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(290px, 1fr);
+      gap: 12px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+    }
+    .days-grid.tab-mode {
+      grid-auto-flow: row;
+      grid-template-columns: 1fr;
+      overflow-x: visible;
+    }
+    .day-col {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .day-col.hidden-col { display: none; }
+    .day-header {
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+    }
+    .enc-divider {
+      margin: 12px 0 8px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-radius: 6px;
+      text-align: center;
+    }
+    .song-btn {
+      width: 100%;
+      text-align: left;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-left: 4px solid transparent;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 7px;
+      cursor: pointer;
+    }
+    .song-btn:hover { border-color: var(--accent); }
+    .song-btn.is-mc {
+      background: var(--mc-bg);
+      border-style: dashed;
+      color: var(--muted);
+    }
+    .song-btn.is-diff { background: var(--diff-bg); border-left-color: var(--diff-border); }
+    .song-btn.dimmed { opacity: 0.22; }
+    .song-btn.matched { border-color: var(--accent); background: var(--accent-soft); opacity: 1; }
+    .song-top { display: flex; gap: 6px; align-items: baseline; font-size: 14px; font-weight: 600; }
+    .song-no { color: var(--muted); font-size: 12px; min-width: 26px; }
+    .song-meta {
+      margin-top: 3px;
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .yt-badge { color: #dc2626; font-weight: 700; }
+    dialog {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      max-width: 500px;
+      width: calc(100% - 32px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18);
+    }
+    dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
+    .modal-title { font-size: 18px; font-weight: 700; margin: 0 0 6px; }
+    .modal-sub { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+    .modal-row { margin-bottom: 10px; font-size: 14px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .chip { background: var(--accent-soft); color: var(--accent); padding: 4px 9px; border-radius: 999px; font-size: 12px; }
+    .modal-actions { margin-top: 18px; display: flex; justify-content: space-between; gap: 8px; }
+    .btn-yt { background: #dc2626; color: #fff; border-color: #dc2626; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <h1>EBiDAN 合同ライブ セトリ比較</h1>
+      <div class="controls">
+        <input id="searchInput" type="search" placeholder="メンバー・原曲・ユニット・曲名で検索..." />
+        <button id="viewModeBtn" class="btn" type="button">表示: 横並び</button>
+        <button id="reloadBtn" class="btn" type="button">再読み込み</button>
+        <nav id="yearNav" class="year-nav" aria-label="年別ジャンプ"></nav>
+      </div>
+    </div>
+    <div class="legend">
+      <span><span class="diff-sample"></span>他Dayと被っていない曲（日替わり候補）</span>
+      <span id="statusText">読み込み中...</span>
+      <span id="matchCount"></span>
+    </div>
+  </header>
+
+  <main id="app"></main>
+
+  <dialog id="songModal">
+    <h2 id="modalTitle" class="modal-title"></h2>
+    <div id="modalSub" class="modal-sub"></div>
+    <div class="modal-row"><strong>披露名義／チーム：</strong><span id="modalAct"></span></div>
+    <div class="modal-row"><strong>原曲グループ：</strong><span id="modalOriginal"></span></div>
+    <div class="modal-row"><strong>備考：</strong><span id="modalNote"></span></div>
+    <div class="modal-row">
+      <strong>出演メンバー（シャッフルは 担当 ← 原曲）：</strong>
+      <div id="modalMembers" class="chips"></div>
+    </div>
+    <div class="modal-actions">
+      <button id="closeModal" class="btn" type="button">閉じる</button>
+      <a id="modalYt" class="btn btn-yt" href="#" target="_blank" rel="noopener noreferrer" hidden>YouTubeで開く</a>
+    </div>
+  </dialog>
+
+  <script>
+    // ここにGoogleスプレッドシートの「ウェブに公開（CSV）」URLを入れる
+    const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vS0mw82cvIMM_kuprNabF2piyire_VbxhewQhzmYHHyXmJawelvr65I1nXXHtB8x4nr8Yt2KtWW8kL-/pub?gid=0&single=true&output=csv";
+
+    const FALLBACK_DATA = [
+      {
+        year: 2026,
+        days: [
+          {
+            day: "Day1",
+            songs: [
+              { no: 1, type: "song", title: "恋のDingDong", act: "SUPER★DRAGON", original: "SUPER★DRAGON", members: [], youtube: "", note: "一学期" },
+              { no: null, type: "mc", title: "少しトーク", act: "MC", original: "", members: [], youtube: "", note: "一学期" },
+              { no: 2, type: "song", title: "GAKUEN'ONLY／BOOM BASH", act: "GAKUEN'ONLY", original: "ONE N' ONLY", members: [{ performer: "REI", originalMember: "高桑真之" }, { performer: "TETTA", originalMember: "千田波空斗" }], youtube: "", note: "一学期" },
+              { no: 3, type: "song", title: "アンコール曲サンプル", act: "ALL", original: "EBiDAN", members: [], youtube: "", note: "ENC" }
+            ]
+          },
+          {
+            day: "Day2",
+            songs: [
+              { no: 1, type: "song", title: "恋のDingDong", act: "SUPER★DRAGON", original: "SUPER★DRAGON", members: [], youtube: "", note: "一学期" }
+            ]
+          }
+        ]
+      }
+    ];
+
+    let SETLIST_DATA = FALLBACK_DATA;
+    let isTabMode = window.innerWidth < 768;
+    const activeDayByYear = new Map();
+
+    const app = document.getElementById("app");
+    const yearNav = document.getElementById("yearNav");
+    const searchInput = document.getElementById("searchInput");
+    const statusText = document.getElementById("statusText");
+    const matchCount = document.getElementById("matchCount");
+    const viewModeBtn = document.getElementById("viewModeBtn");
+    const modal = document.getElementById("songModal");
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], cell = "", inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (ch === '"') {
+          if (inQuotes && next === '"') { cell += '"'; i++; } else { inQuotes = !inQuotes; }
+        } else if (ch === "," && !inQuotes) {
+          row.push(cell); cell = "";
+        } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+          if (ch === "\r" && next === "\n") i++;
+          row.push(cell);
+          if (row.some(c => c.trim() !== "")) rows.push(row);
+          row = []; cell = "";
+        } else {
+          cell += ch;
+        }
+      }
+      if (cell.length || row.length) {
+        row.push(cell);
+        if (row.some(c => c.trim() !== "")) rows.push(row);
+      }
+      return rows;
+    }
+
+    function parseMembers(raw) {
+      return (raw || "")
+        .split(/[|、,]/)
+        .map(s => s.trim())
+        .filter(Boolean)
+        .map(item => {
+          const parts = item.split(/\s*(?:[:：]|->|→)\s*/);
+          return {
+            performer: parts[0] || "",
+            originalMember: parts[1] || ""
+          };
+        });
+    }
+
+    function csvToSetlistData(csvText) {
+      const rows = parseCSV(csvText.replace(/^\uFEFF/, ""));
+      if (rows.length < 2) return [];
+      const headers = rows[0].map(h => h.trim().toLowerCase());
+      const idx = name => headers.indexOf(name);
+      const yearMap = new Map();
+
+      for (let r = 1; r < rows.length; r++) {
+        const cols = rows[r];
+        const year = Number((cols[idx("year")] || "").trim());
+        const day = (cols[idx("day")] || "").trim();
+        const title = (cols[idx("title")] || "").trim();
+        if (!year || !day || !title) continue;
+
+        const rawType = (idx("type") >= 0 ? cols[idx("type")] : "song").trim().toLowerCase();
+        const type = rawType === "mc" || rawType === "vcr" ? rawType : "song";
+        const act = (idx("act") >= 0 ? cols[idx("act")] : "").trim();
+        const original = (idx("original") >= 0 ? cols[idx("original")] : "").trim();
+        const members = parseMembers(idx("members") >= 0 ? cols[idx("members")] : "");
+        const youtube = (idx("youtube") >= 0 ? cols[idx("youtube")] : "").trim();
+        const note = (idx("note") >= 0 ? cols[idx("note")] : "").trim();
+
+        if (!yearMap.has(year)) yearMap.set(year, new Map());
+        const dayMap = yearMap.get(year);
+        if (!dayMap.has(day)) dayMap.set(day, []);
+        dayMap.get(day).push({ no: null, type, title, act, original, members, youtube, note });
+      }
+
+      return Array.from(yearMap.entries())
+        .sort((a, b) => a[0] - b[0])
+        .map(([year, dayMap]) => ({
+          year,
+          days: Array.from(dayMap.entries()).map(([day, songs]) => {
+            let songCount = 0;
+            const numbered = songs.map(s => {
+              if (s.type === "song") {
+                songCount += 1;
+                return { ...s, no: songCount };
+              }
+              return { ...s, no: null };
+            });
+            return { day, songs: numbered };
+          })
+        }));
+    }
+
+    function getDiffSetForYear(yearObj) {
+      const titleToDays = new Map();
+      for (const d of yearObj.days) {
+        for (const s of d.songs) {
+          if (s.type !== "song") continue;
+          if (!titleToDays.has(s.title)) titleToDays.set(s.title, new Set());
+          titleToDays.get(s.title).add(d.day);
+        }
+      }
+      const diffTitles = new Set();
+      for (const [title, daysSet] of titleToDays.entries()) {
+        if (yearObj.days.length > 1 && daysSet.size === 1) diffTitles.add(title);
+      }
+      return diffTitles;
+    }
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      viewModeBtn.textContent = isTabMode ? "表示: 1日タブ" : "表示: 横並び";
+      viewModeBtn.classList.toggle("active", isTabMode);
+
+      yearNav.innerHTML = "";
+      app.innerHTML = "";
+      let totalMatched = 0;
+
+      for (const yearObj of SETLIST_DATA) {
+        const navLink = document.createElement("a");
+        navLink.href = `#year-${yearObj.year}`;
+        navLink.className = "year-btn";
+        navLink.textContent = `${yearObj.year}年`;
+        yearNav.appendChild(navLink);
+
+        if (!activeDayByYear.has(yearObj.year) && yearObj.days[0]) {
+          activeDayByYear.set(yearObj.year, yearObj.days[0].day);
+        }
+        const currentTabDay = activeDayByYear.get(yearObj.year);
+
+        const diffTitles = getDiffSetForYear(yearObj);
+        const section = document.createElement("section");
+        section.id = `year-${yearObj.year}`;
+        section.className = "year-section";
+
+        const head = document.createElement("div");
+        head.className = "year-head";
+        const h2 = document.createElement("h2");
+        h2.className = "year-title";
+        h2.textContent = `${yearObj.year}年`;
+        head.appendChild(h2);
+
+        if (isTabMode) {
+          const tabs = document.createElement("div");
+          tabs.className = "day-tabs";
+          for (const d of yearObj.days) {
+            const tBtn = document.createElement("button");
+            tBtn.type = "button";
+            tBtn.className = "day-tab" + (d.day === currentTabDay ? " active" : "");
+            tBtn.textContent = d.day;
+            tBtn.addEventListener("click", () => {
+              activeDayByYear.set(yearObj.year, d.day);
+              render();
+            });
+            tabs.appendChild(tBtn);
+          }
+          head.appendChild(tabs);
+        }
+        section.appendChild(head);
+
+        const grid = document.createElement("div");
+        grid.className = "days-grid" + (isTabMode ? " tab-mode" : "");
+
+        for (const dayObj of yearObj.days) {
+          const col = document.createElement("div");
+          col.className = "day-col" + (isTabMode && dayObj.day !== currentTabDay ? " hidden-col" : "");
+
+          const songTotal = dayObj.songs.filter(s => s.type === "song").length;
+          const header = document.createElement("div");
+          header.className = "day-header";
+          header.innerHTML = `<span>${dayObj.day}</span><span>${songTotal}曲</span>`;
+          col.appendChild(header);
+
+          let encoreShown = false;
+          for (const song of dayObj.songs) {
+            const isEnc = /enc/i.test(song.note || "");
+            if (isEnc && !encoreShown) {
+              const div = document.createElement("div");
+              div.className = "enc-divider";
+              div.textContent = "ENCORE";
+              col.appendChild(div);
+              encoreShown = true;
+            }
+
+            const memberWords = (song.members || []).flatMap(m => [m.performer, m.originalMember]);
+            const haystack = [song.title, song.act, song.original, song.note, ...memberWords].join(" ").toLowerCase();
+            const isMatch = q ? haystack.includes(q) : false;
+            if (isMatch) totalMatched++;
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "song-btn";
+            if (song.type !== "song") btn.classList.add("is-mc");
+            if (song.type === "song" && diffTitles.has(song.title)) btn.classList.add("is-diff");
+            if (q) btn.classList.add(isMatch ? "matched" : "dimmed");
+
+            const noLabel = song.no ? `#${song.no}` : "";
+            btn.innerHTML = `
+              <div class="song-top"><span class="song-no">${noLabel}</span><span>${song.title}</span></div>
+              <div class="song-meta">
+                <span>${song.original || song.act || ""}</span>
+                ${song.youtube ? '<span class="yt-badge">YT</span>' : ""}
+              </div>
+            `;
+            btn.addEventListener("click", () => openModal(yearObj.year, dayObj.day, song));
+            col.appendChild(btn);
+          }
+          grid.appendChild(col);
+        }
+        section.appendChild(grid);
+        app.appendChild(section);
+      }
+
+      matchCount.textContent = q ? `検索ヒット: ${totalMatched}件` : "曲をクリックで詳細表示";
+    }
+
+    function openModal(year, day, song) {
+      document.getElementById("modalTitle").textContent = song.title;
+      document.getElementById("modalSub").textContent = `${year}年 ${day}${song.no ? ` / #${song.no}` : ""}`;
+      document.getElementById("modalAct").textContent = song.act || "-";
+      document.getElementById("modalOriginal").textContent = song.original || "-";
+      document.getElementById("modalNote").textContent = song.note || "-";
+
+      const membersEl = document.getElementById("modalMembers");
+      membersEl.innerHTML = "";
+      if (song.members && song.members.length) {
+        for (const m of song.members) {
+          const chip = document.createElement("span");
+          chip.className = "chip";
+          chip.textContent = m.originalMember ? `${m.performer} ← 原曲:${m.originalMember}` : m.performer;
+          membersEl.appendChild(chip);
+        }
+      } else {
+        membersEl.textContent = "未登録";
+      }
+
+      const ytEl = document.getElementById("modalYt");
+      if (song.youtube) {
+        ytEl.href = song.youtube;
+        ytEl.hidden = false;
+      } else {
+        ytEl.hidden = true;
+      }
+      modal.showModal();
+    }
+
+    async function loadSheetData() {
+      if (!SHEET_CSV_URL) {
+        SETLIST_DATA = FALLBACK_DATA;
+        statusText.textContent = "データソース: サンプル（SHEET_CSV_URL未設定）";
+        render();
+        return;
+      }
+      statusText.textContent = "スプレッドシートから取得中...";
+      try {
+        const sep = SHEET_CSV_URL.includes("?") ? "&" : "?";
+        const res = await fetch(`${SHEET_CSV_URL}${sep}_t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const csv = await res.text();
+        SETLIST_DATA = csvToSetlistData(csv);
+        const now = new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
+        statusText.textContent = `データソース: スプレッドシート（${now} 更新）`;
+      } catch (e) {
+        SETLIST_DATA = FALLBACK_DATA;
+        statusText.textContent = `取得失敗（サンプル表示中）: ${e.message}`;
+      }
+      render();
+    }
+
+    viewModeBtn.addEventListener("click", () => {
+      isTabMode = !isTabMode;
+      render();
+    });
+    document.getElementById("closeModal").addEventListener("click", () => modal.close());
+    modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
+    searchInput.addEventListener("input", render);
+    document.getElementById("reloadBtn").addEventListener("click", loadSheetData);
+
+    loadSheetData();
+  </script>
+</body>
+</html>
