@@ -28,11 +28,11 @@
     header {
       position: sticky;
       top: 0;
-      z-index: 20;
-      background: rgba(255, 255, 255, 0.95);
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
+      padding: 10px 16px;
     }
     .header-top {
       display: flex;
@@ -64,7 +64,6 @@
       text-decoration: none;
     }
     .btn { border-radius: 8px; }
-    .btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
     .year-btn:hover, .btn:hover { border-color: var(--accent); color: var(--accent); }
     .legend {
       max-width: 1440px;
@@ -75,6 +74,35 @@
       gap: 14px;
       flex-wrap: wrap;
     }
+    .sticky-day-bar {
+      max-width: 1440px;
+      margin: 8px auto 0;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .sticky-year-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .sticky-year-label { font-weight: 700; color: var(--text); margin-right: 2px; }
+    .day-jump-link {
+      color: var(--accent);
+      text-decoration: none;
+      padding: 2px 6px;
+      border-radius: 999px;
+    }
+    .day-jump-link:hover { background: var(--accent-soft); }
     .diff-sample {
       display: inline-block;
       width: 12px;
@@ -86,7 +114,7 @@
       margin-right: 4px;
     }
     main { max-width: 1440px; margin: 0 auto; padding: 20px 16px 64px; }
-    .year-section { margin-bottom: 40px; scroll-margin-top: 100px; }
+    .year-section { margin-bottom: 40px; scroll-margin-top: 130px; }
     .year-head {
       display: flex;
       flex-wrap: wrap;
@@ -98,16 +126,6 @@
       margin-bottom: 12px;
     }
     .year-title { font-size: 22px; margin: 0; }
-    .day-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-    .day-tab {
-      padding: 5px 11px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #fff;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .day-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
     .days-grid {
       display: grid;
       grid-auto-flow: column;
@@ -116,18 +134,13 @@
       overflow-x: auto;
       padding-bottom: 8px;
     }
-    .days-grid.tab-mode {
-      grid-auto-flow: row;
-      grid-template-columns: 1fr;
-      overflow-x: visible;
-    }
     .day-col {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px;
+      scroll-margin-top: 130px;
     }
-    .day-col.hidden-col { display: none; }
     .day-header {
       font-weight: 700;
       font-size: 14px;
@@ -203,7 +216,6 @@
       <h1>EBiDAN 合同ライブ セトリ比較</h1>
       <div class="controls">
         <input id="searchInput" type="search" placeholder="メンバー・原曲・ユニット・曲名で検索..." />
-        <button id="viewModeBtn" class="btn" type="button">表示: 横並び</button>
         <button id="reloadBtn" class="btn" type="button">再読み込み</button>
         <nav id="yearNav" class="year-nav" aria-label="年別ジャンプ"></nav>
       </div>
@@ -213,6 +225,7 @@
       <span id="statusText">読み込み中...</span>
       <span id="matchCount"></span>
     </div>
+    <nav id="stickyDayBar" class="sticky-day-bar" aria-label="日程ジャンプ"></nav>
   </header>
 
   <main id="app"></main>
@@ -224,7 +237,7 @@
     <div class="modal-row"><strong>原曲グループ：</strong><span id="modalOriginal"></span></div>
     <div class="modal-row"><strong>備考：</strong><span id="modalNote"></span></div>
     <div class="modal-row">
-      <strong>出演メンバー（シャッフルは 担当 ← 原曲）：</strong>
+      <strong>出演メンバー：</strong>
       <div id="modalMembers" class="chips"></div>
     </div>
     <div class="modal-actions">
@@ -291,8 +304,23 @@
         "BUDDiiS": ["MORRIE"],
         "超特急": ["リョウガ"]
       }
-      // 例: 2025: { "ICEx": ["〇〇"] }
     };
+
+    // デビュー順ソート用リスト（必要に応じて先頭〜末尾の順番を調整可能）
+    const DEBUT_ORDER = [
+      "EBiDAN",
+      "PrizmaX",
+      "超特急", "カイ", "リョウガ", "タクヤ", "ユーキ", "タカシ", "シューヤ", "マサヒロ", "アロハ", "ハル",
+      "M!LK", "佐野勇斗", "塩﨑太智", "曽野舜太", "山中柔太朗", "吉田仁人",
+      "SUPER★DRAGON", "志村玲於", "古川毅", "ジャン海渡", "飯島颯", "伊藤壮吾", "田中洸希", "池田彪馬", "松村和哉", "柴崎楽",
+      "Sakurashimeji", "田中雅功", "髙田彪我",
+      "ONE N' ONLY", "TETTA", "REI", "EIKU", "HAYATO", "KENSHIN", "NAOYA",
+      "原因は自分にある。", "大倉空人", "小泉光咲", "桜木雅哉", "長野凌大", "武藤潤", "杢代和人", "吉澤要人",
+      "BUDDiiS", "FUMINORI", "KEVIN", "MORRIE", "SEIYA", "YUMA", "SHOW", "TAKUYA", "HARUKI", "FUMIYA", "SHOOT",
+      "ICEx", "志賀李玖", "中村旺太郎", "阿久根温世", "千田波空斗", "筒井俊旭", "山本龍人", "竹野世晢", "八神遼介",
+      "Lienel", "芳賀柊斗", "近藤駿太", "高岡ミロ", "森田璃空", "武田創世", "高桑真之",
+      "EBiDAN NEXT", "BATTLE BOYS", "EBiDAN 39&KiDS"
+    ];
 
     const FALLBACK_DATA = [
       {
@@ -309,15 +337,13 @@
     ];
 
     let SETLIST_DATA = FALLBACK_DATA;
-    let isTabMode = window.innerWidth < 768;
-    const activeDayByYear = new Map();
 
     const app = document.getElementById("app");
     const yearNav = document.getElementById("yearNav");
+    const stickyDayBar = document.getElementById("stickyDayBar");
     const searchInput = document.getElementById("searchInput");
     const statusText = document.getElementById("statusText");
     const matchCount = document.getElementById("matchCount");
-    const viewModeBtn = document.getElementById("viewModeBtn");
     const modal = document.getElementById("songModal");
 
     function normalizeKey(str) {
@@ -327,6 +353,18 @@
     const GROUP_LOOKUP = new Map();
     for (const [groupName, members] of Object.entries(GROUP_MEMBERS)) {
       GROUP_LOOKUP.set(normalizeKey(groupName), members);
+    }
+
+    const DEBUT_RANK = new Map();
+    DEBUT_ORDER.forEach((name, index) => {
+      DEBUT_RANK.set(normalizeKey(name), index);
+    });
+
+    function compareByDebutOrder(aName, bName) {
+      const rankA = DEBUT_RANK.has(normalizeKey(aName)) ? DEBUT_RANK.get(normalizeKey(aName)) : Number.MAX_SAFE_INTEGER;
+      const rankB = DEBUT_RANK.has(normalizeKey(bName)) ? DEBUT_RANK.get(normalizeKey(bName)) : Number.MAX_SAFE_INTEGER;
+      if (rankA !== rankB) return rankA - rankB;
+      return aName.localeCompare(bName, "ja");
     }
 
     function expandSearchWords({ year, act, original, members }) {
@@ -376,7 +414,6 @@
         }
       }
 
-      // スプレッドシートに個別で直接書かれたメンバーは、休止中でも検索から落とさない
       for (const explicit of explicitNames) {
         addWord(explicit);
       }
@@ -493,12 +530,15 @@
       return diffTitles;
     }
 
+    function slugifyDayId(year, day) {
+      return `day-${year}-${encodeURIComponent(day)}`;
+    }
+
     function render() {
       const q = searchInput.value.trim().toLowerCase();
-      viewModeBtn.textContent = isTabMode ? "表示: 1日タブ" : "表示: 横並び";
-      viewModeBtn.classList.toggle("active", isTabMode);
 
       yearNav.innerHTML = "";
+      stickyDayBar.innerHTML = "";
       app.innerHTML = "";
       let totalMatched = 0;
 
@@ -509,10 +549,12 @@
         navLink.textContent = `${yearObj.year}年`;
         yearNav.appendChild(navLink);
 
-        if (!activeDayByYear.has(yearObj.year) && yearObj.days[0]) {
-          activeDayByYear.set(yearObj.year, yearObj.days[0].day);
-        }
-        const currentTabDay = activeDayByYear.get(yearObj.year);
+        const groupWrap = document.createElement("div");
+        groupWrap.className = "sticky-year-group";
+        const yLabel = document.createElement("span");
+        yLabel.className = "sticky-year-label";
+        yLabel.textContent = `${yearObj.year}年:`;
+        groupWrap.appendChild(yLabel);
 
         const diffTitles = getDiffSetForYear(yearObj);
         const section = document.createElement("section");
@@ -525,31 +567,22 @@
         h2.className = "year-title";
         h2.textContent = `${yearObj.year}年`;
         head.appendChild(h2);
-
-        if (isTabMode) {
-          const tabs = document.createElement("div");
-          tabs.className = "day-tabs";
-          for (const d of yearObj.days) {
-            const tBtn = document.createElement("button");
-            tBtn.type = "button";
-            tBtn.className = "day-tab" + (d.day === currentTabDay ? " active" : "");
-            tBtn.textContent = d.day;
-            tBtn.addEventListener("click", () => {
-              activeDayByYear.set(yearObj.year, d.day);
-              render();
-            });
-            tabs.appendChild(tBtn);
-          }
-          head.appendChild(tabs);
-        }
         section.appendChild(head);
 
         const grid = document.createElement("div");
-        grid.className = "days-grid" + (isTabMode ? " tab-mode" : "");
+        grid.className = "days-grid";
 
         for (const dayObj of yearObj.days) {
+          const dayId = slugifyDayId(yearObj.year, dayObj.day);
+          const dayLink = document.createElement("a");
+          dayLink.href = `#${dayId}`;
+          dayLink.className = "day-jump-link";
+          dayLink.textContent = dayObj.day;
+          groupWrap.appendChild(dayLink);
+
           const col = document.createElement("div");
-          col.className = "day-col" + (isTabMode && dayObj.day !== currentTabDay ? " hidden-col" : "");
+          col.id = dayId;
+          col.className = "day-col";
 
           const songTotal = dayObj.songs.filter(s => s.type === "song").length;
           const header = document.createElement("div");
@@ -598,6 +631,8 @@
           }
           grid.appendChild(col);
         }
+
+        stickyDayBar.appendChild(groupWrap);
         section.appendChild(grid);
         app.appendChild(section);
       }
@@ -615,10 +650,14 @@
       const membersEl = document.getElementById("modalMembers");
       membersEl.innerHTML = "";
       if (song.members && song.members.length) {
-        for (const m of song.members) {
+        const sortedNames = song.members
+          .map(m => m.performer)
+          .filter(Boolean)
+          .sort(compareByDebutOrder);
+        for (const name of sortedNames) {
           const chip = document.createElement("span");
           chip.className = "chip";
-          chip.textContent = m.originalMember ? `${m.performer} ← 原曲:${m.originalMember}` : m.performer;
+          chip.textContent = name;
           membersEl.appendChild(chip);
         }
       } else if (song.act) {
@@ -663,10 +702,6 @@
       render();
     }
 
-    viewModeBtn.addEventListener("click", () => {
-      isTabMode = !isTabMode;
-      render();
-    });
     document.getElementById("closeModal").addEventListener("click", () => modal.close());
     modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
     searchInput.addEventListener("input", render);
