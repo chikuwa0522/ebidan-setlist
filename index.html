@@ -73,10 +73,10 @@
   <dialog id="songModal">
     <h2 id="modalTitle" class="modal-title"></h2>
     <div id="modalSub" class="modal-sub"></div>
-    <div class="modal-row"><strong>披露名義／チーム：</strong><span id="modalAct"></span></div>
-    <div class="modal-row"><strong>原曲グループ：</strong><span id="modalOriginal"></span></div>
-    <div class="modal-row"><strong>備考：</strong><span id="modalNote"></span></div>
-    <div class="modal-row"><strong>出演メンバー：</strong><div id="modalMembers" class="chips"></div></div>
+    <div class="modal-row"><strong>GROUP：</strong><span id="modalAct"></span></div>
+    <div class="modal-row"><strong>原曲：</strong><span id="modalOriginal"></span></div>
+    <div class="modal-row"><strong>MEMO：</strong><span id="modalNote"></span></div>
+    <div class="modal-row"><strong>MEMBER：</strong><div id="modalMembers" class="chips"></div></div>
     <div class="modal-actions">
       <button id="closeModal" class="btn" type="button">閉じる</button>
       <a id="modalYt" class="btn btn-yt" href="#" target="_blank" rel="noopener noreferrer" hidden>YouTubeで開く</a>
@@ -84,6 +84,10 @@
   </dialog>
   <script>
     const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vS0mw82cvIMM_kuprNabF2piyire_VbxhewQhzmYHHyXmJawelvr65I1nXXHtB8x4nr8Yt2KtWW8kL-/pub?gid=0&single=true&output=csv";
+    const FALLBACK_DATA = [{
+      year: 2026,
+      days: [{ day: "Day1", songs: [{ no: 1, type: "song", title: "恋のDingDong", act: "EBiDAN", original: "EBiDAN", members: [{ performer: "EBiDAN", originalMember: "" }], youtube: "", note: "" }] }]
+    }];
     const GROUP_MEMBERS = {
       "超特急": ["カイ", "リョウガ", "タクヤ", "ユーキ", "タカシ", "シューヤ", "マサヒロ", "アロハ", "ハル"],
       "M!LK": ["佐野勇斗", "塩﨑太智", "曽野舜太", "山中柔太朗", "吉田仁人"],
@@ -111,17 +115,14 @@
       "Lienel", "芳賀柊斗", "近藤駿太", "高岡ミロ", "森田璃空", "武田創世", "高桑真之",
       "EBiDAN NEXT", "BATTLE BOYS", "EBiDAN 39&KiDS"
     ];
-    let SETLIST_DATA = [];
+    let SETLIST_DATA = FALLBACK_DATA;
     const app = document.getElementById("app"), yearNav = document.getElementById("yearNav"), stickyDayBar = document.getElementById("stickyDayBar"),
       searchInput = document.getElementById("searchInput"), statusText = document.getElementById("statusText"), matchCount = document.getElementById("matchCount"), modal = document.getElementById("songModal");
     const norm = s => (s || "").trim().toLowerCase().replace(/\s+/g, "");
     const GROUP_LOOKUP = new Map(Object.entries(GROUP_MEMBERS).map(([g, m]) => [norm(g), m]));
     const DEBUT_RANK = new Map(DEBUT_ORDER.map((n, i) => [norm(n), i]));
-    const compareByDebut = (a, b) => {
-      const ra = DEBUT_RANK.has(norm(a)) ? DEBUT_RANK.get(norm(a)) : 999999;
-      const rb = DEBUT_RANK.has(norm(b)) ? DEBUT_RANK.get(norm(b)) : 999999;
-      return ra !== rb ? ra - rb : a.localeCompare(b, "ja");
-    };
+    const compareByDebut = (a, b) => (DEBUT_RANK.get(norm(a)) ?? 999999) - (DEBUT_RANK.get(norm(b)) ?? 999999) || a.localeCompare(b, "ja");
+
     function parseCSV(text) {
       const rows = []; let row = [], cell = "", q = false;
       for (let i = 0; i < text.length; i++) {
@@ -170,7 +171,8 @@
       }));
     }
     function expandSearchWords(year, song) {
-      const explicit = (song.members || []).flatMap(m => [m.performer, m.originalMember]).filter(Boolean);
+      // 披露したメンバー（performer）のみ検索対象にし、矢印の後ろの原曲メンバーは除外
+      const explicit = (song.members || []).map(m => m.performer).filter(Boolean);
       const explicitNorm = new Set(explicit.map(norm));
       const yearEx = YEAR_GROUP_EXCLUDES[year] || {};
       const excludedNorm = new Set(Object.values(yearEx).flat().map(norm));
@@ -197,14 +199,12 @@
       let matched = 0;
       for (const yearObj of SETLIST_DATA) {
         yearNav.insertAdjacentHTML("beforeend", `<a href="#year-${yearObj.year}" class="year-btn">${yearObj.year}年</a>`);
-        const groupBar = document.createElement("div");
-        groupBar.className = "sticky-year-group";
+        const groupBar = document.createElement("div"); groupBar.className = "sticky-year-group";
         groupBar.innerHTML = `<strong>${yearObj.year}年:</strong>`;
         const titleToDays = new Map();
         yearObj.days.forEach(d => d.songs.forEach(s => { if (s.type === "song") { if (!titleToDays.has(s.title)) titleToDays.set(s.title, new Set()); titleToDays.get(s.title).add(d.day); } }));
         const diffTitles = new Set([...titleToDays.entries()].filter(([, set]) => yearObj.days.length > 1 && set.size === 1).map(([t]) => t));
-        const section = document.createElement("section");
-        section.id = `year-${yearObj.year}`; section.className = "year-section";
+        const section = document.createElement("section"); section.id = `year-${yearObj.year}`; section.className = "year-section";
         section.innerHTML = `<h2 class="year-title">${yearObj.year}年</h2>`;
         const grid = document.createElement("div"); grid.className = "days-grid";
         for (const dayObj of yearObj.days) {
@@ -258,11 +258,13 @@
         const sep = SHEET_CSV_URL.includes("?") ? "&" : "?";
         const res = await fetch(`${SHEET_CSV_URL}${sep}_t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        SETLIST_DATA = csvToSetlistData(await res.text());
+        const parsed = csvToSetlistData(await res.text());
+        SETLIST_DATA = parsed.length ? parsed : FALLBACK_DATA;
         const now = new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
-        statusText.textContent = `データソース: スプレッドシート（${now} 更新）`;
+        statusText.textContent = parsed.length ? `データソース: スプレッドシート（${now} 更新）` : "データソース: サンプル（CSV空）";
       } catch (e) {
-        statusText.textContent = `取得失敗: ${e.message}`;
+        SETLIST_DATA = FALLBACK_DATA;
+        statusText.textContent = `取得失敗（サンプル表示中）: ${e.message}`;
       }
       render();
     }
@@ -270,6 +272,7 @@
     modal.addEventListener("click", e => { if (e.target === modal) modal.close(); });
     searchInput.addEventListener("input", render);
     document.getElementById("reloadBtn").addEventListener("click", loadSheetData);
+    render();
     loadSheetData();
   </script>
 </body>
